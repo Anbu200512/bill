@@ -75,6 +75,14 @@ export default function PosBilling({
   // Wireless mobile scanner (Socket.IO)
   const handleScanLookupRef = useRef(null);
   const seenScanIdsRef = useRef(new Set());
+  const [scannerInfo, setScannerInfo] = useState(null);
+  useEffect(() => {
+    let mounted = true;
+    apiRequest('/scanner/info').then((d) => { if (mounted) setScannerInfo(d); }).catch(() => {});
+    const onStatus = (d) => setScannerInfo((prev) => ({ ...(prev || {}), ...d, pairingCode: prev?.pairingCode || d?.pairingCode }));
+    socket.on('scanner:status', onStatus);
+    return () => { mounted = false; socket.off('scanner:status', onStatus); };
+  }, []);
 
   const scanInputRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -488,9 +496,14 @@ export default function PosBilling({
                 <h3 className="text-sm font-extrabold text-slate-900">CUSTOMER & PRODUCT ENTRY</h3>
                 <p className="text-[11px] text-slate-500">Enter customer details, then scan/add product code.</p>
               </div>
-              <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${scanStatus.type === 'success' ? 'bg-emerald-100 text-emerald-700' : scanStatus.type === 'error' ? 'bg-red-100 text-red-700' : scanStatus.type === 'warning' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
-                {scanStatus.type === 'success' ? 'ADDED' : scanStatus.type === 'error' ? 'ERROR' : 'READY'}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-2 py-1 rounded-md bg-slate-50 border border-slate-200 text-slate-500">
+                  Pair code: <span className="font-mono font-bold text-slate-700">{scannerInfo?.pairingCode || '------'}</span>
+                </span>
+                <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${scanStatus.type === 'success' ? 'bg-emerald-100 text-emerald-700' : scanStatus.type === 'error' ? 'bg-red-100 text-red-700' : scanStatus.type === 'warning' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                  {scanStatus.type === 'success' ? 'ADDED' : scanStatus.type === 'error' ? 'ERROR' : 'READY'}
+                </span>
+              </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <div>

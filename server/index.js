@@ -83,10 +83,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('scanner:pair', (payload = {}, ack) => {
-    if (!isLocalRequest(socket)) {
-      if (typeof ack === 'function') ack({ ok: false, error: 'Scanner pairing is available only on this laptop (demo mode).' });
-      return;
-    }
     const code = String(payload.code ?? '').trim();
     const name = String(payload.deviceName ?? 'Mobile Scanner').trim().slice(0, 40) || 'Mobile Scanner';
     if (!code || code !== String(scannerState.pairCode)) {
@@ -103,10 +99,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('scanner:unpair', (_payload, ack) => {
-    if (!isLocalRequest(socket)) {
-      if (typeof ack === 'function') ack({ ok: false, error: 'Local laptop only.' });
-      return;
-    }
     scannerState.pairedDevices.delete(socket.id);
     socket.data.scannerPaired = false;
     socket.leave('paired-scanners');
@@ -116,10 +108,6 @@ io.on('connection', (socket) => {
 
   socket.on('scanner:disconnectDevice', (payload = {}, ack) => {
     // Admin/POS side action: disconnect a paired scanner session
-    if (!isLocalRequest(socket)) {
-      if (typeof ack === 'function') ack({ ok: false, error: 'Local laptop only.' });
-      return;
-    }
     const targetId = String(payload.socketId || '');
     if (targetId && scannerState.pairedDevices.has(targetId)) {
       const target = io.sockets.sockets.get(targetId);
@@ -137,10 +125,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('barcode:scan', (payload = {}, ack) => {
-    if (!isLocalRequest(socket)) {
-      if (typeof ack === 'function') ack({ ok: false, error: 'Scanner is available only on this laptop (demo mode).' });
-      return;
-    }
     if (!socket.data.scannerPaired || !scannerState.pairedDevices.has(socket.id)) {
       if (typeof ack === 'function') ack({ ok: false, error: 'Scanner not paired.' });
       return;
@@ -894,12 +878,11 @@ app.post('/api/demo/reset', (req, res) => {
   res.json({ ok: true, data: fresh });
 });
 
-// Scanner info (for POS connection panel) - local laptop only (demo mode)
+// Scanner info (for POS connection panel)
 app.get('/api/scanner/info', (req, res) => {
-  if (!isLocalRequest(req)) return res.status(403).json({ error: 'Scanner panel is available only on this laptop.' });
   res.json({
     ...publicScannerState(),
-    pairingCode: scannerState.pairCode, // shown on trusted local POS UI
+    pairingCode: scannerState.pairCode,
     scannerUrlPath: '/scanner',
   });
 });
